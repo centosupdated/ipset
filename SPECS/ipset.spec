@@ -1,6 +1,6 @@
 Name:          ipset
 Version:       6.19
-Release:       1%{?dist}
+Release:       4%{?dist}
 Summary:       Manage Linux IP sets
 
 License:       GPLv2
@@ -11,6 +11,7 @@ BuildRequires: libmnl-devel
 
 # This is developped hand in hand with a kernel module
 Requires:      kernel
+Requires:      ipset-libs = %{version}-%{release}
 
 %description
 IP sets are a framework inside the Linux 2.4.x and 2.6.x kernel, which can be
@@ -87,6 +88,15 @@ find %{buildroot} -name '*.la' -exec rm -f '{}' \;
 
 
 %changelog
+* Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 6.19-4
+- Mass rebuild 2014-01-24
+
+* Tue Jan 14 2014 Thomas Woerner <twoerner@redhat.com> - 6.19-3
+- fixed failed rmdiff testing (RHBZ#884500)
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 6.19-2
+- Mass rebuild 2013-12-27
+
 * Thu Aug 15 2013 Mathieu Bridon <bochecha@fedoraproject.org> - 6.19
 - New upstream release.
 
