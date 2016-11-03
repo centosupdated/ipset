@@ -1,22 +1,29 @@
-Name:          ipset
-Version:       6.19
-Release:       4%{?dist}
-Summary:       Manage Linux IP sets
+# service legacy actions
+%define legacy_actions %{_libexecdir}/initscripts/legacy-actions
 
-License:       GPLv2
-URL:           http://ipset.netfilter.org/
-Source0:       http://ipset.netfilter.org/%{name}-%{version}.tar.bz2
+Name:             ipset
+Version:          6.19
+Release:          6%{?dist}
+Summary:          Manage Linux IP sets
 
-BuildRequires: libmnl-devel
+License:          GPLv2
+URL:              http://ipset.netfilter.org/
+Source0:          http://ipset.netfilter.org/%{name}-%{version}.tar.bz2
+Source1:          %{name}.service
+Source2:          %{name}.start-stop
+Source3:          %{name}-config
+Source4:          %{name}.save-legacy
 
-# This is developped hand in hand with a kernel module
-Requires:      kernel
-Requires:      ipset-libs = %{version}-%{release}
+BuildRequires:    libmnl-devel
+
+# An explicit requirement is needed here, to avoid cases where a user would
+# explicitly update only one of the two (e.g 'yum update ipset')
+Requires:         %{name}-libs%{?_isa} = %{version}-%{release}
 
 %description
-IP sets are a framework inside the Linux 2.4.x and 2.6.x kernel, which can be
-administered by the ipset utility. Depending on the type, currently an IP set
-may store IP addresses, (TCP/UDP) port numbers or IP addresses with MAC
+IP sets are a framework inside the Linux kernel since version 2.4.x, which can
+be administered by the ipset utility. Depending on the type, currently an IP
+set may store IP addresses, (TCP/UDP) port numbers or IP addresses with MAC
 addresses in a way, which ensures lightning speed when matching an entry
 against a set.
 
@@ -29,11 +36,13 @@ If you want to:
    rule and benefit from the speed of IP sets
 then ipset may be the proper tool for you.
 
+
 %package libs
 Summary:       Shared library providing the IP sets functionality
 
 %description libs
 This package contains the libraries which provide the IP sets funcionality.
+
 
 %package devel
 Summary:       Development files for %{name}
@@ -45,15 +54,31 @@ This package contains the files required to develop software using the %{name}
 libraries.
 
 
+%package service
+Summary:          %{name} service for %{name}s
+Requires:         %{name} = %{version}-%{release}
+BuildRequires:    systemd
+Requires:         iptables-services
+Requires(post):   systemd
+Requires(preun):  systemd
+Requires(postun): systemd
+BuildArch:        noarch
+
+%description service
+This package provides the service %{name} that is split
+out of the base package since it is not active by default.
+
+
 %prep
 %setup -q
-
-# Just to make absolutely sure we are not building the bundled kernel module
-rm -fr kernel
 
 
 %build
 %configure --enable-static=no --with-kmod=no
+
+# Just to make absolutely sure we are not building the bundled kernel module
+# I have to do it after the configure run unfortunately
+rm -fr kernel
 
 # Prevent libtool from defining rpath
 sed -i 's|^hardcode_libdir_flag_spec=.*|hardcode_libdir_flag_spec=""|g' libtool
@@ -66,11 +91,50 @@ make %{?_smp_mflags}
 make install DESTDIR=%{buildroot}
 find %{buildroot} -name '*.la' -exec rm -f '{}' \;
 
+# install systemd unit file
+install -d -m 755 %{buildroot}/%{_unitdir}
+install -c -m 644 %{SOURCE1} %{buildroot}/%{_unitdir}
+
+# install supporting script
+install -d -m 755 %{buildroot}%{_libexecdir}/%{name}
+install -c -m 755 %{SOURCE2} %{buildroot}%{_libexecdir}/%{name}
+
+# install ipset-config
+install -d -m 755 %{buildroot}%{_sysconfdir}/sysconfig
+install -c -m 600 %{SOURCE3} %{buildroot}%{_sysconfdir}/sysconfig/%{name}-config
+
+# install legacy actions for service command
+install -d %{buildroot}/%{legacy_actions}/ipset
+install -c -m 755 %{SOURCE4} %{buildroot}/%{legacy_actions}/ipset/save
+
+# Create directory for configuration
+mkdir -p %{buildroot}%{_sysconfdir}/%{name}
+
+
+%preun
+if [[ $1 -eq 0 && -n $(lsmod | grep "^xt_set ") ]]; then
+    rmmod xt_set 2>/dev/null
+    [[ $? -ne 0 ]] && echo Current iptables configuration requires ipsets && exit 1
+fi
+
 
 %post libs -p /sbin/ldconfig
 
-
 %postun libs -p /sbin/ldconfig
+
+
+%post service
+%systemd_post %{name}.service
+
+%preun service
+if [[ $1 -eq 0 && -n $(lsmod | grep "^xt_set ") ]]; then
+    rmmod xt_set 2>/dev/null
+    [[ $? -ne 0 ]] && echo Current iptables configuration requires ipsets && exit 1
+fi
+%systemd_preun %{name}.service
+
+%postun service
+%systemd_postun_with_restart %{name}.service
 
 
 %files
@@ -85,9 +149,31 @@ find %{buildroot} -name '*.la' -exec rm -f '{}' \;
 %files devel
 %{_includedir}/lib%{name}
 %{_libdir}/lib%{name}.so
+# not installed with 6.19
+#%{_libdir}/pkgconfig/lib%{name}.pc
+
+%files service
+%{_unitdir}/%{name}.service
+%dir %{_libexecdir}/%{name}
+%config(noreplace) %attr(0600,root,root) %{_sysconfdir}/sysconfig/ipset-config
+%ghost %config(noreplace) %attr(0600,root,root) %{_sysconfdir}/sysconfig/ipset
+%attr(0755,root,root) %{_libexecdir}/%{name}/%{name}.start-stop
+%dir %{legacy_actions}/ipset
+%{legacy_actions}/ipset/save
 
 
 %changelog
+* Wed Aug 17 2016 Thomas Woerner <twoerner@redhat.com> - 6.19-6
+- Use /etc/sysconfig/ipset-config in service as EnvironmentFile (RHBZ#1136257)
+- Use /etc/sysconfig/ipset for data as in RHEL-6 (RHBZ#1136257)
+- No save on reload, but legacy save action (RHBZ#1136257)
+
+* Wed Jun 29 2016 Thomas Woerner <twoerner@redhat.com> - 6.19-5
+- New service sub package to provide the ipset service (RHBZ#1136257)
+  Service and start-stop script from F-24
+- Fixed ipset package summary (RHBZ#1195171)
+  Spec file derived from F-24
+
 * Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 6.19-4
 - Mass rebuild 2014-01-24
 
