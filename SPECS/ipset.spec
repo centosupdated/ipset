@@ -2,8 +2,8 @@
 %define legacy_actions %{_libexecdir}/initscripts/legacy-actions
 
 Name:             ipset
-Version:          6.38
-Release:          3%{?dist}
+Version:          7.1
+Release:          1%{?dist}
 Summary:          Manage Linux IP sets
 
 License:          GPLv2
@@ -157,7 +157,8 @@ exit 0
 
 %files libs
 %doc COPYING
-%{_libdir}/lib%{name}.so.11*
+%{_libdir}/lib%{name}.so.13*
+%doc %{_mandir}/man3/lib%{name}.3.gz
 
 %files devel
 %{_includedir}/lib%{name}
@@ -175,6 +176,36 @@ exit 0
 
 
 %changelog
+* Sun May 26 2019 Stefano Brivio <sbrivio@redhat.com> - 7.1-1
+- Rebase to 7.1 (RHBZ#1649090):
+  - Add compatibility support for strscpy()
+  - Correct the manpage about the sort option
+  - Add missing functions to libipset.map
+  - configure.ac: Fix build regression on RHEL/CentOS/SL (Serhey Popovych)
+  - Implement sorting for hash types in the ipset tool
+  - Fix to list/save into file specified by option (reported by Isaac Good)
+  - Introduction of new commands and protocol version 7, updated kernel include files
+  - Add compatibility support for async in pernet_operations
+  - Use more robust awk patterns to check for backward compatibility
+  - Prepare the ipset tool to handle multiple protocol version
+  - Fix warning message handlin
+  - Correct to test null valued entry in hash:net6,port,net6 test
+  - Library reworked to support embedding ipset completely
+  - Add compatibility to support kvcalloc()
+  - Validate string type attributes in attr2data() (Stefano Brivio)
+  - manpage: Add comment about matching on destination MAC address (Stefano Brivio)
+    (RHBZ#1649079)
+  - Add compatibility to support is_zero_ether_addr()
+  - Fix use-after-free in ipset_parse_name_compat() (Stefano Brivio) (RHBZ#1649085)
+  - Fix leak in build_argv() on line parsing error (Stefano Brivio) (RHBZ#1649085)
+  - Simplify return statement in ipset_mnl_query() (Stefano Brivio) (RHBZ#1649085)
+  - tests/check_klog.sh: Try dmesg too, don't let shell terminate script (Stefano Brivio) 
+- Fixes:
+  - Fix all shellcheck warnings in init script (RHBZ#1649085)
+  - Make error reporting consistent, introduce different severities (RHBZ#1683711)
+  - While restoring, on invalid entries, remove them and retry (RHBZ#1683713)
+  - Fix covscan SC2166 warning in init script (RHBZ#1649085)
+
 * Tue Nov 13 2018 Stefano Brivio <sbrivio@redhat.com> - 6.38-3
 - Fix loading of sets with dependencies on other sets (RHBZ#1647096), and
   hardcode 6.38-1.el7 for ipset-service upgrade and downgrade triggers, so that
