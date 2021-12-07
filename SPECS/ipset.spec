@@ -1,6 +1,9 @@
+# service legacy actions
+%define legacy_actions %{_libexecdir}/initscripts/legacy-actions
+
 Name:             ipset
 Version:          7.11
-Release:          5%{?dist}
+Release:          6%{?dist}
 Summary:          Manage Linux IP sets
 
 License:          GPLv2
@@ -8,6 +11,8 @@ URL:              http://ipset.netfilter.org/
 Source0:          %{url}/%{name}-%{version}.tar.bz2
 Source1:          %{name}.service
 Source2:          %{name}.start-stop
+Source3:          %{name}-config
+Source4:          %{name}.save-legacy
 
 Patch1:           0001-Add-deprecation-notice-to-ipset.8.patch
 
@@ -60,7 +65,7 @@ libraries.
 Summary:          %{name} service for %{name}s
 Requires:         %{name} = %{version}-%{release}
 BuildRequires:    systemd
-Requires:         iptables-services
+Requires:         iptables-nft-services
 Requires(post):   systemd
 Requires(preun):  systemd
 Requires(postun): systemd
@@ -101,6 +106,14 @@ install -c -m 644 %{SOURCE1} %{buildroot}/%{_unitdir}
 # install supporting script
 install -d -m 755 %{buildroot}%{_libexecdir}/%{name}
 install -c -m 755 %{SOURCE2} %{buildroot}%{_libexecdir}/%{name}
+
+# install ipset-config
+install -d -m 755 %{buildroot}%{_sysconfdir}/sysconfig
+install -c -m 600 %{SOURCE3} %{buildroot}%{_sysconfdir}/sysconfig/%{name}-config
+
+# install legacy actions for service command
+install -d %{buildroot}/%{legacy_actions}/ipset
+install -c -m 755 %{SOURCE4} %{buildroot}/%{legacy_actions}/ipset/save
 
 # Create directory for configuration
 mkdir -p %{buildroot}%{_sysconfdir}/%{name}
@@ -149,11 +162,17 @@ fi
 %files service
 %{_unitdir}/%{name}.service
 %dir %{_libexecdir}/%{name}
+%config(noreplace) %attr(0600,root,root) %{_sysconfdir}/sysconfig/ipset-config
+%ghost %config(noreplace) %attr(0600,root,root) %{_sysconfdir}/sysconfig/ipset
 %attr(0755,root,root) %{_libexecdir}/%{name}/%{name}.start-stop
-%dir %{_sysconfdir}/%{name}
+%dir %{legacy_actions}/ipset
+%{legacy_actions}/ipset/save
 
 
 %changelog
+* Mon Nov 08 2021 Phil Sutter <psutter@redhat.com> - 7.11-6
+- Sync ipset.service with RHEL8, fix the required package name
+
 * Mon Aug 09 2021 Mohan Boddu <mboddu@redhat.com> - 7.11-5
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
   Related: rhbz#1991688
