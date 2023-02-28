@@ -3,7 +3,7 @@
 
 Name:             ipset
 Version:          7.11
-Release:          6%{?dist}
+Release:          7%{?dist}
 Summary:          Manage Linux IP sets
 
 License:          GPLv2
@@ -170,6 +170,9 @@ fi
 
 
 %changelog
+* Mon Jan 31 2022 Phil Sutter <psutter@redhat.com> - 7.11-7
+- Fix for bad performance restoring large sets which are in use
+
 * Mon Nov 08 2021 Phil Sutter <psutter@redhat.com> - 7.11-6
 - Sync ipset.service with RHEL8, fix the required package name
 
