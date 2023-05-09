@@ -3,7 +3,7 @@
 
 Name:             ipset
 Version:          7.11
-Release:          7%{?dist}
+Release:          8%{?dist}
 Summary:          Manage Linux IP sets
 
 License:          GPLv2
@@ -15,6 +15,15 @@ Source3:          %{name}-config
 Source4:          %{name}.save-legacy
 
 Patch1:           0001-Add-deprecation-notice-to-ipset.8.patch
+Patch2:           0002-lib-split-parser-from-command-execution.patch
+Patch3:           0003-lib-Detach-restore-routine-from-parser.patch
+Patch4:           0004-add-ipset-to-nftables-translation-infrastructure.patch
+Patch5:           0005-tests-add-tests-ipset-to-nftables.patch
+Patch6:           0006-Fix-typo-in-ipset-translate-man-page.patch
+Patch7:           0007-Fix-IPv6-sets-nftables-translation.patch
+Patch8:           0008-ipset-translate-allow-invoking-with-a-path-name.patch
+Patch9:           0009-Fix-all-debug-mode-warnings.patch
+Patch10:          0010-Add-missing-function-to-libipset.map-and-bump-librar.patch
 
 BuildRequires:    libmnl-devel
 BuildRequires:    automake
@@ -118,6 +127,8 @@ install -c -m 755 %{SOURCE4} %{buildroot}/%{legacy_actions}/ipset/save
 # Create directory for configuration
 mkdir -p %{buildroot}%{_sysconfdir}/%{name}
 
+# Turn absolute symlink into a relative one
+ln -sf %{name} %{buildroot}/%{_sbindir}/%{name}-translate
 
 %preun
 if [[ $1 -eq 0 && -n $(lsmod | grep "^xt_set ") ]]; then
@@ -147,7 +158,9 @@ fi
 %doc ChangeLog
 %license COPYING
 %{_mandir}/man8/%{name}.8.*
+%{_mandir}/man8/%{name}-translate.8.*
 %{_sbindir}/%{name}
+%{_sbindir}/%{name}-translate
 
 %files libs
 %license COPYING
@@ -170,6 +183,18 @@ fi
 
 
 %changelog
+* Fri Nov 25 2022 Phil Sutter <psutter@redhat.com> - 7.11-8
+- Ship iptables-translate utility with ipset package
+- Add missing function to libipset.map and bump library version
+- Fix all debug mode warnings
+- ipset-translate: allow invoking with a path name
+- Fix IPv6 sets nftables translation
+- Fix typo in ipset-translate man page
+- tests: add tests ipset to nftables
+- add ipset to nftables translation infrastructure
+- lib: Detach restore routine from parser
+- lib: split parser from command execution
+
 * Mon Jan 31 2022 Phil Sutter <psutter@redhat.com> - 7.11-7
 - Fix for bad performance restoring large sets which are in use
 
